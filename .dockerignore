@@ -1,0 +1,27 @@
+# Keep the Docker/ACR build context small and never ship local secrets or state.
+# The image only needs: pyproject.toml, app/, web/ (package files + src), Dockerfile.
+.git
+.github
+.scratch
+.tools
+.venv
+.playwright-browsers
+.env
+.env.*
+.azure-deploy.env
+.azure-deploy.env.*
+data
+tests
+docs
+infra
+scripts
+*.md
+Makefile
+docker-compose.yml
+.pytest_cache
+.mypy_cache
+__pycache__
+*.pyc
+.DS_Store
+web/node_modules
+web/dist

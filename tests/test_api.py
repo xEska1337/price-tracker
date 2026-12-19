@@ -1,3 +1,6 @@
+from datetime import datetime, timezone
+from email.utils import format_datetime
+
 from app.state import runtime
 
 BASE_URL = "https://example.com/p/1"
@@ -114,6 +117,12 @@ async def test_health(client, fake_fetcher):
     assert body["products"] == 0
 
 
+async def test_health_live_is_dependency_free(client, fake_fetcher):
+    resp = await client.get("/api/health/live")
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "ok"}
+
+
 async def test_deals_endpoints(client, fake_fetcher):
 
     body = (await client.get("/api/deals")).json()
@@ -123,7 +132,8 @@ async def test_deals_endpoints(client, fake_fetcher):
     fake_fetcher.feed_payload = (
         b'<rss><channel><item><title>Hit</title>'
         b"<link>https://www.pepper.pl/promocja/hit</link>"
-        b"<pubDate>Tue, 11 Nov 2026 10:00:00 +0000</pubDate></item></channel></rss>"
+        + f"<pubDate>{format_datetime(datetime.now(timezone.utc))}</pubDate>".encode()
+        + b"</item></channel></rss>"
     )
     refresh = await client.post("/api/deals/refresh")
     assert refresh.status_code == 200

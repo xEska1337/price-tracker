@@ -59,6 +59,9 @@ class Settings(BaseSettings):
 
     admin_password: str = ""
     secret_key: str = ""
+    # Set true when the app is served over HTTPS (Azure Container Apps) so the session cookie
+    # carries the Secure attribute. Leave false for local http:// development.
+    cookie_secure: bool = False
 
 
 @lru_cache

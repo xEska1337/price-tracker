@@ -1,0 +1,269 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.50.24.23643",
+      "templateHash": "1036190768304157452"
+    }
+  },
+  "parameters": {
+    "location": {
+      "type": "string",
+      "defaultValue": "uaenorth",
+      "metadata": {
+        "description": "Region for the new Container Apps environment and app. Must match the Log Analytics workspace region. Defaults to UAE North for the existing deployment."
+      }
+    },
+    "envName": {
+      "type": "string",
+      "defaultValue": "pricetrack-env",
+      "metadata": {
+        "description": "Name of the new standard Container Apps environment."
+      }
+    },
+    "appName": {
+      "type": "string",
+      "defaultValue": "pricetrack-app",
+      "metadata": {
+        "description": "Name of the new Container App."
+      }
+    },
+    "workspaceName": {
+      "type": "string",
+      "defaultValue": "pricetrack-logs",
+      "metadata": {
+        "description": "Existing Log Analytics workspace in this resource group. Must be in the same region as the environment."
+      }
+    },
+    "acrName": {
+      "type": "string",
+      "defaultValue": "pricetrack",
+      "metadata": {
+        "description": "Existing Azure Container Registry in this resource group (admin user must be enabled for this template)."
+      }
+    },
+    "postgresHost": {
+      "type": "string",
+      "defaultValue": "pricetrackerpostgressql.postgres.database.azure.com",
+      "metadata": {
+        "description": "Existing PostgreSQL Flexible Server hostname (without https:// and without port)."
+      }
+    },
+    "dbName": {
+      "type": "string",
+      "defaultValue": "pricetrack",
+      "metadata": {
+        "description": "Existing database name."
+      }
+    },
+    "imageTag": {
+      "type": "string",
+      "defaultValue": "latest",
+      "metadata": {
+        "description": "Image tag in the ACR to deploy."
+      }
+    },
+    "adminPassword": {
+      "type": "securestring",
+      "minLength": 12,
+      "maxLength": 128,
+      "metadata": {
+        "description": "PriceTrack UI password (minimum 12 characters)."
+      }
+    },
+    "pgPassword": {
+      "type": "securestring",
+      "minLength": 8,
+      "maxLength": 128,
+      "metadata": {
+        "description": "Existing PostgreSQL admin password for user `pricetrack`."
+      }
+    },
+    "secretKey": {
+      "type": "securestring",
+      "minLength": 32,
+      "maxLength": 256,
+      "metadata": {
+        "description": "Session-cookie signing secret (minimum 32 characters; e.g. `openssl rand -hex 32`)."
+      }
+    }
+  },
+  "variables": {
+    "databaseUrl": "[format('postgresql+asyncpg://pricetrack:{0}@{1}:5432/{2}?ssl=require', uriComponent(parameters('pgPassword')), parameters('postgresHost'), parameters('dbName'))]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.App/managedEnvironments",
+      "apiVersion": "2024-03-01",
+      "name": "[parameters('envName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "appLogsConfiguration": {
+          "destination": "log-analytics",
+          "logAnalyticsConfiguration": {
+            "customerId": "[reference(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName')), '2022-10-01').customerId]",
+            "sharedKey": "[listKeys(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName')), '2022-10-01').primarySharedKey]"
+          }
+        },
+        "workloadProfiles": [
+          {
+            "name": "Consumption",
+            "workloadProfileType": "Consumption"
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.App/containerApps",
+      "apiVersion": "2024-03-01",
+      "name": "[parameters('appName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "managedEnvironmentId": "[resourceId('Microsoft.App/managedEnvironments', parameters('envName'))]",
+        "configuration": {
+          "ingress": {
+            "external": true,
+            "targetPort": 8000,
+            "transport": "http",
+            "allowInsecure": false,
+            "traffic": [
+              {
+                "latestRevision": true,
+                "weight": 100
+              }
+            ]
+          },
+          "registries": [
+            {
+              "server": "[reference(resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName')), '2025-11-01').loginServer]",
+              "username": "[listCredentials(resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName')), '2025-11-01').username]",
+              "passwordSecretRef": "acr-password"
+            }
+          ],
+          "secrets": [
+            {
+              "name": "acr-password",
+              "value": "[listCredentials(resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName')), '2025-11-01').passwords[0].value]"
+            },
+            {
+              "name": "database-url",
+              "value": "[variables('databaseUrl')]"
+            },
+            {
+              "name": "admin-password",
+              "value": "[parameters('adminPassword')]"
+            },
+            {
+              "name": "secret-key",
+              "value": "[parameters('secretKey')]"
+            }
+          ]
+        },
+        "template": {
+          "scale": {
+            "minReplicas": 1,
+            "maxReplicas": 1,
+            "rules": []
+          },
+          "containers": [
+            {
+              "name": "app",
+              "image": "[format('{0}/pricetrack:{1}', reference(resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName')), '2025-11-01').loginServer, parameters('imageTag'))]",
+              "resources": {
+                "cpu": "[json('0.5')]",
+                "memory": "1Gi"
+              },
+              "env": [
+                {
+                  "name": "DATABASE_URL",
+                  "secretRef": "database-url"
+                },
+                {
+                  "name": "ADMIN_PASSWORD",
+                  "secretRef": "admin-password"
+                },
+                {
+                  "name": "SECRET_KEY",
+                  "secretRef": "secret-key"
+                },
+                {
+                  "name": "COOKIE_SECURE",
+                  "value": "true"
+                },
+                {
+                  "name": "SCRAPE_POLL_SECONDS",
+                  "value": "30"
+                },
+                {
+                  "name": "PLAYWRIGHT_ENABLED",
+                  "value": "true"
+                }
+              ],
+              "probes": [
+                {
+                  "type": "Startup",
+                  "httpGet": {
+                    "path": "/api/health/live",
+                    "port": 8000,
+                    "scheme": "HTTP"
+                  },
+                  "initialDelaySeconds": 5,
+                  "periodSeconds": 5,
+                  "timeoutSeconds": 3,
+                  "failureThreshold": 60
+                },
+                {
+                  "type": "Liveness",
+                  "httpGet": {
+                    "path": "/api/health/live",
+                    "port": 8000,
+                    "scheme": "HTTP"
+                  },
+                  "initialDelaySeconds": 20,
+                  "periodSeconds": 30,
+                  "timeoutSeconds": 5,
+                  "failureThreshold": 3
+                },
+                {
+                  "type": "Readiness",
+                  "httpGet": {
+                    "path": "/api/health",
+                    "port": 8000,
+                    "scheme": "HTTP"
+                  },
+                  "initialDelaySeconds": 5,
+                  "periodSeconds": 10,
+                  "timeoutSeconds": 5,
+                  "failureThreshold": 3
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.App/managedEnvironments', parameters('envName'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "appUrl": {
+      "type": "string",
+      "value": "[format('https://{0}', reference(resourceId('Microsoft.App/containerApps', parameters('appName')), '2024-03-01').configuration.ingress.fqdn)]"
+    },
+    "appName": {
+      "type": "string",
+      "value": "[parameters('appName')]"
+    },
+    "environmentName": {
+      "type": "string",
+      "value": "[parameters('envName')]"
+    },
+    "acrLoginServer": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.ContainerRegistry/registries', parameters('acrName')), '2025-11-01').loginServer]"
+    }
+  }
+}

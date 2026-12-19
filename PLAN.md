@@ -4,7 +4,10 @@
 > repo and were verified locally end-to-end (live scraping of x-kom.pl and IKEA PL, live pepper.pl
 > RSS, Postgres + auth via docker compose). The Azure resources themselves were not created — no
 > subscription credentials in this environment; `infra/main.bicep` compiles cleanly with Bicep
-> 0.33.93. See `README.md` for usage.
+> 0.50.24 (source and generated `infra/main.json` are in the repo). See `README.md` for usage and **`docs/azure-deployment.md`** for the current
+> manual/file-based Azure deployment guide (the deployment details below predate the hardening in
+> `infra/main.bicep`: PostgreSQL is 32 GiB, ACR/RBAC is pinned to legacy permissions, and the
+> PostgreSQL endpoint uses the Azure-services firewall rule with TLS).
 >
 > Deviations from the plan below: schema is created with SQLAlchemy `create_all` instead of Alembic
 > (single-user MVP, no migration history yet); the SPA uses hash-based tabs instead of a router.

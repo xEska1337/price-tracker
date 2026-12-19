@@ -10,6 +10,13 @@ from app.state import Runtime
 router = APIRouter(prefix="/api/health", tags=["health"])
 
 
+@router.get("/live")
+async def liveness():
+    """Cheap liveness probe: no DB or runtime dependencies, so a transient DB outage marks
+    the replica not-ready (via /api/health) instead of causing a container restart loop."""
+    return {"status": "ok"}
+
+
 @router.get("")
 async def health(session: AsyncSession = Depends(get_session), rt: Runtime = Depends(get_runtime)):
     product_count = (await session.execute(select(func.count(Product.id)))).scalar_one()

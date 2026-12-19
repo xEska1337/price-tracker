@@ -30,6 +30,7 @@ async def login(body: LoginIn, response: Response):
         expected_token(settings),
         max_age=SESSION_MAX_AGE,
         httponly=True,
+        secure=settings.cookie_secure,
         samesite="lax",
         path="/",
     )

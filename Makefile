@@ -2,7 +2,7 @@ SHELL := /bin/bash
 PY := .venv/bin/python
 PIP := .venv/bin/pip
 
-.PHONY: help venv install install-slim browsers dev build test lint run db-reset docker docker-slim docker-up deploy
+.PHONY: help venv install install-slim browsers dev build test lint run db-reset docker docker-slim docker-up deploy bicep
 
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -52,5 +52,9 @@ docker-slim:
 docker-up: 
 	docker compose up --build
 
-deploy:
-	@echo "Deployment is driven by GitHub Actions; provision infra with infra/main.bicep"
+deploy: ## Provision Azure, build/push the image and update the Container App (needs `az login`)
+	./scripts/azure-deploy.sh
+
+bicep: ## Regenerate ARM templates (infra/main.json, infra/containerapp-only.json) from Bicep
+	az bicep build --file infra/main.bicep --outfile infra/main.json
+	az bicep build --file infra/containerapp-only.bicep --outfile infra/containerapp-only.json

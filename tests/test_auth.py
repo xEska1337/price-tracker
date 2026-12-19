@@ -34,6 +34,18 @@ async def test_login_sets_session_cookie_and_unlocks(client, fake_fetcher, auth_
     assert created.status_code == 201
 
 
+async def test_session_cookie_is_secure_when_configured(client, fake_fetcher, auth_mode, monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "true")
+    get_settings.cache_clear()
+    login = await client.post("/api/login", json={"password": "sekret"})
+    assert login.status_code == 200
+    assert "secure" in login.headers["set-cookie"].lower()
+
+
+async def test_health_live_is_open_when_password_enabled(client, fake_fetcher, auth_mode):
+    assert (await client.get("/api/health/live")).status_code == 200
+
+
 async def test_login_fails_closed_without_password_config(client, fake_fetcher, monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "")
     get_settings.cache_clear()

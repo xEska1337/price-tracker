@@ -35,7 +35,7 @@ logger = logging.getLogger("pricetrack")
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "web" / "dist"
 
-_OPEN_API_PATHS = {"/api/health", "/api/login", "/openapi.json", "/docs", "/redoc"}
+_OPEN_API_PATHS = {"/api/health", "/api/health/live", "/api/login", "/openapi.json", "/docs", "/redoc"}
 
 
 class AuthMiddleware(BaseHTTPMiddleware):

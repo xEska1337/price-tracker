@@ -11,3 +11,5 @@ web/dist/
 .DS_Store
 .scratch/
 .playwright-browsers/
+.azure-deploy.env
+.azure-deploy.env.*
