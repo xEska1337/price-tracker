@@ -7,6 +7,8 @@
 \usepackage{booktabs}
 \usepackage{xcolor}
 \usepackage{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
 
 % Brand colors adapted from the provided CYBER M1 template.
 \definecolor{CyberRed}{HTML}{218453}
@@ -38,8 +40,8 @@
 
 % EDIT THE FIELDS BELOW.
 \title[Azure AI -- Module 3]{Microsoft Azure AI -- Module 3}
-\subtitle{Microsoft Azure AI -- Team Project \\ Presentation topic / project title}
-\author[Student / team]{Student name(s) / Team name}
+\subtitle{Microsoft Azure AI -- Team Project \\ PriceTrack -- a self-hosted price tracker on Azure}
+\author[Student / team]{Filip Kłos, Szymon Kaczmarek, Krzysztof Szczepaniak, Jakub Rybczyński, Dorian Koehler}
 \institute[SUT]{Faculty of Applied Mathematics\\Silesian University of Technology}
 \date{\today}
 
@@ -50,84 +52,275 @@
 \begin{frame}{Presentation outline}
 \tableofcontents
 \end{frame}
+
 \section{Project overview}
 \begin{frame}{Problem statement and team}
 \begin{itemize}
-\item Describe the problem addressed by the project and its context.
-\item State measurable project objectives and expected deliverables.
-\item Present the team and individual areas of responsibility.
-\item Define project scope and constraints.
+\item \textbf{Problem:} online prices change constantly, and checking them by hand is tedious; most commercial trackers are closed, ad-driven or limited to a few stores.
+\item \textbf{Objective:} a lightweight, self-hosted tracker --- paste a product link, get the price history, trend and a drop alert.
+\item \textbf{Deliverables:} FastAPI backend + React SPA in a single container, \texttt{pytest} suite, Docker image, Bicep infrastructure, CI/CD and deployment guide.
+\item \textbf{Scope:} single user, Polish stores (\texttt{PLN}) plus the \texttt{pepper.pl} deals feed; no accounts, no cross-store comparison engine.
+\item \textbf{Team:} xEska1337 (repository owner) -- \alert{add the remaining team members and roles here}.
 \end{itemize}
 \end{frame}
+
 \section{Requirements}
 \begin{frame}{Assumptions and requirements}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\textbf{Functional}
+\small
 \begin{itemize}
-\item List the main functional requirements of the solution.
-\item Describe essential non-functional requirements.
-\item Identify data sources, dependencies, and permissions.
-\item Explain how project success will be evaluated.
+\item Add a product by URL; detect title, image, price, currency.
+\item Per-product scrape interval: \texttt{1h}, \texttt{6h}, \texttt{12h}, \texttt{24h}, \texttt{7d}.
+\item Price-history chart, moving average, \texttt{MIN}/\texttt{MAX}/\texttt{AVG}, $\Delta$1d/7d/30d.
+\item Deals tab from the \texttt{pepper.pl} RSS feed.
+\item Discord alert on a price drop.
 \end{itemize}
+\end{column}
+\begin{column}{0.44\textwidth}
+\textbf{Non-functional}
+\small
+\begin{itemize}
+\item Cheap, single deployable unit.
+\item Honest failures: \texttt{not supported} / \texttt{failed} instead of fake prices.
+\item Politeness: per-domain delays, jitter, backoff.
+\item Security: password login, SSRF-guarded image proxy, secrets kept in Container Apps secrets.
+\end{itemize}
+\end{column}
+\end{columns}
+\vspace{0.2cm}
+\small \textbf{Success criteria:} every user workflow passes manual testing, all automated tests are green, and the stack deploys to Azure with one command.
 \end{frame}
+
 \section{Design}
-\begin{frame}{Architecture and Azure AI services}
+\begin{frame}{Architecture and Azure services}
+\begin{columns}[T]
+\begin{column}{0.60\textwidth}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=CyberBurgundy,fill=CyberLight,rounded corners,align=center,minimum height=0.9cm,minimum width=2.6cm,inner sep=4pt,font=\small},
+  az/.style={box,fill=white,draw=CyberRed,thick},
+  arr/.style={-{Latex[length=2mm]},thick,CyberBurgundy}]
+\node[box] (spa) at (0,0) {Browser\\React SPA};
+\node[az] (app) at (4.2,0) {Azure Container App\\FastAPI, scheduler,\\RSS worker};
+\node[az] (pg) at (8.4,0) {PostgreSQL\\Flexible Server};
+\node[az] (acr) at (4.2,2.2) {Container Registry};
+\node[az] (log) at (8.4,2.2) {Log Analytics};
+\node[box] (scr) at (4.2,-2.4) {Scraper: JSON-LD, OpenGraph,\\adapters, Playwright};
+\node[box] (shops) at (0,-2.4) {Online stores,\\pepper.pl RSS};
+\node[box] (dc) at (8.4,-2.4) {Discord\\webhook};
+\draw[arr] (spa) -- node[above,font=\scriptsize]{HTTPS} (app);
+\draw[arr] (app) -- node[above,font=\scriptsize]{TLS} (pg);
+\draw[arr] (app) -- (scr);
+\draw[arr] (scr) -- (shops);
+\draw[arr] (scr) -- (dc);
+\draw[arr] (acr) -- node[right,font=\scriptsize]{AcrPull} (app);
+\draw[arr] (app.north east) -- (log.south west);
+\end{tikzpicture}}
+\end{column}
+\begin{column}{0.38\textwidth}
+\footnotesize
 \begin{itemize}
-\item Present an architecture diagram of the proposed solution.
-\item Explain the responsibilities of the selected Azure AI services.
-\item Describe the flow of data and processing between components.
-\item Discuss security, privacy, performance, and cost considerations.
+\item \textbf{Container Apps:} one always-on replica (0.5 vCPU / 1 GiB); the scheduler runs in-process, so it cannot scale to zero.
+\item \textbf{PostgreSQL B1ms:} products, history, settings; TLS required. SQLite for local dev.
+\item \textbf{ACR + managed identity:} image pull without admin credentials.
+\item \textbf{Log Analytics:} 30-day logs.
+\item \textbf{Cost:} roughly \$50--70/month at list prices.
+\item \textbf{AI part:} vendor-neutral LLM adapter wizard; no Azure AI resource is called yet.
 \end{itemize}
+\end{column}
+\end{columns}
 \end{frame}
+
 \section{Implementation}
 \begin{frame}{Project implementation}
+\small
 \begin{itemize}
-\item Explain the key stages of solution development.
-\item Describe major configuration and integration decisions.
-\item Show representative features or workflows.
-\item Identify challenges encountered and how they were handled.
+\item \textbf{Tiered extraction:} schema.org JSON-LD first, then OpenGraph, then small per-domain CSS adapters, then a headless Chromium (Playwright) fallback; \textbf{manual price entry} as a last resort.
+\item \textbf{Scheduler:} APScheduler with jitter, per-domain gaps (\texttt{15 s}) and exponential backoff; a single replica avoids duplicate runs.
+\item \textbf{LLM adapter wizard:} cleans the page HTML into a prompt, validates the returned selector JSON and tests it against the live page before installing.
+\item \textbf{Infrastructure as code:} \texttt{infra/main.bicep} plus \texttt{scripts/azure-deploy.sh}; GitHub Actions builds and deploys through OIDC (no stored client secret).
+\item \textbf{Challenges:} Cloudflare / Turnstile blocks on datacenter IPs, student-subscription region policy, \texttt{B1ms} capacity errors, ACR Tasks disabled --- handled with manual entry, region fallbacks and a local Docker build path.
 \end{itemize}
 \end{frame}
+
 \section{Validation}
-\begin{frame}{Testing and results}
-\begin{itemize}
-\item Describe the test cases and acceptance criteria.
-\item Present evidence from functional tests or demonstrations.
-\item Compare results against project objectives.
-\item Discuss limitations, errors, and unresolved issues.
-\end{itemize}
+\begin{frame}{Test strategy and acceptance criteria}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{Manual user testing}
+\small
+Six UI scenarios on the running app: adding products, grid/list layouts, detail view with manual price, unsupported page and LLM wizard, deals and settings, mobile view.
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Automated testing}
+\small
+102 \texttt{pytest} tests in 14 modules (offline, mocked HTTP, in-memory SQLite) and a frontend type-check plus bundle build.
+\end{block}
+\end{column}
+\end{columns}
+\vspace{0.3cm}
+\small
+\textbf{Acceptance criteria:} each workflow behaves as specified, failures are reported with a reason, and no horizontal overflow on a narrow screen; the full suite passes with zero failures.
 \end{frame}
+\begin{frame}{User testing: adding products and dashboard (grid)}
+	\begin{columns}[T]
+		\begin{column}{0.58\textwidth}
+			\centering
+			\includegraphics[width=\textwidth,height=0.68\textheight,keepaspectratio]{img/test_grid.png}
+		\end{column}
+		\begin{column}{0.40\textwidth}
+			\small
+			\begin{itemize}
+				\item \textbf{Workflow:} paste a product URL (e.g.\ \texttt{ikea.com}, \texttt{x-kom.pl}), pick an interval (\texttt{1h}--\texttt{7d}), and press \textbf{Add}.
+				\item The backend immediately scrapes title, price (\texttt{PLN}), and proxied product image via JSON-LD / OpenGraph.
+				\item Cards show the current price, sparkline, last-check time, and quick \textbf{Refresh} or delete controls.
+				\item \textbf{Result: passed.}
+			\end{itemize}
+		\end{column}
+	\end{columns}
+\end{frame}
+\begin{frame}{User testing: list layout and view persistence}
+	\centering
+	\includegraphics[width=0.86\textwidth,height=0.58\textheight,keepaspectratio]{img/test_list.png}
+
+	\vspace{0.2cm}
+	\small Switching to \textbf{List} mode compacts tracked items into rows displaying status badges (\texttt{not supported}), current prices, sparklines, check timestamps, and quick actions; the selected layout is remembered in \texttt{localStorage}. \textbf{Result: passed.}
+\end{frame}
+\begin{frame}{User testing: product details, chart and manual price}
+	\begin{columns}[T]
+		\begin{column}{0.58\textwidth}
+			\centering
+			\includegraphics[width=\textwidth,height=0.68\textheight,keepaspectratio]{img/test_detail.png}
+		\end{column}
+		\begin{column}{0.40\textwidth}
+			\small
+			\begin{itemize}
+				\item Clicking any card opens the detail modal with a Chart.js price-history graph, moving average, and \texttt{MIN}/\texttt{MAX}/\texttt{AVG} plus $\Delta$1d/$\Delta$7d/$\Delta$30d stats.
+				\item Supports range switching (\texttt{7d}--\texttt{All}), per-product interval updates, \textbf{Refresh now}, and \textbf{Delete product}.
+				\item Tested \textbf{Enter price manually} (\texttt{249.00} $\rightarrow$ \texttt{229.00 PLN}): chart, stats, and \emph{all-time low} badge updated immediately.
+				\item \textbf{Result: passed.}
+			\end{itemize}
+		\end{column}
+	\end{columns}
+\end{frame}
+\begin{frame}{User testing: unsupported pages and LLM adapter wizard}
+	\begin{columns}[T]
+		\begin{column}{0.58\textwidth}
+			\centering
+			\includegraphics[width=\textwidth,height=0.68\textheight,keepaspectratio]{img/test_unsupported.png}
+		\end{column}
+		\begin{column}{0.40\textwidth}
+			\small
+			\begin{itemize}
+				\item Tested a URL without extractable price markup (\texttt{rossmann.pl}): marked \textbf{not supported} with the exact cause (\texttt{tried: jsonld+opengraph}).
+				\item Shows a 4-step troubleshooting guide, list of 8 verified stores, and manual price entry as fallback.
+				\item \textbf{``Let an LLM write the adapter for me''} builds a cleaned HTML prompt and validates returned CSS-selector JSON live.
+				\item \textbf{Result: passed.}
+			\end{itemize}
+		\end{column}
+	\end{columns}
+\end{frame}
+\begin{frame}{User testing: Pepper.pl deals feed and in-app settings}
+	\centering
+	\includegraphics[width=0.485\textwidth,height=0.50\textheight,keepaspectratio]{img/test_deals.png}\hfill
+	\includegraphics[width=0.485\textwidth,height=0.50\textheight,keepaspectratio]{img/test_settings.png}
+
+	\vspace{0.2cm}
+	\small
+	\begin{itemize}
+		\item \textbf{Deals tab:} server-side \texttt{pepper.pl} RSS feed with proxied images, merchant/price/category badges, live search, Grid/List toggle, and manual \textbf{Refresh}. \textbf{Result: passed.}
+		\item \textbf{Settings modal:} runtime Discord webhook config (min drop \%, all-time-low highlight, \textbf{Send test message}) and live Playwright status (\emph{Chromium is ready}). \textbf{Result: passed.}
+	\end{itemize}
+\end{frame}
+\begin{frame}{User testing: responsiveness (mobile view)}
+	\begin{columns}[T]
+		\begin{column}{0.33\textwidth}
+			\centering
+			\includegraphics[height=0.72\textheight,keepaspectratio]{img/test_mobile.png}
+		\end{column}
+		\begin{column}{0.64\textwidth}
+			\small
+			\begin{itemize}
+				\item Tested in a narrow Safari window (\texttt{440 $\times$ 800 px}).
+				\item Top navigation (\textbf{Products}, \textbf{Deals}, \textbf{Settings}) remains accessible on a single row.
+				\item The URL field, interval selector, \textbf{Add} button, and view switcher stack cleanly vertically.
+				\item Product cards expand to full width with readable pricing and controls and no horizontal overflow.
+				\item \textbf{Result: passed.}
+			\end{itemize}
+		\end{column}
+	\end{columns}
+\end{frame}
+\begin{frame}{Automated testing: backend unit and integration suite}
+	\scriptsize
+	\centering
+	\begin{tabular}{@{}lcl@{}}
+		\toprule
+		\textbf{Test area (pytest modules)} & \textbf{Tests} & \textbf{Verified behaviour} \\
+		\midrule
+		Extraction, pricing \& URL normalization & 18 & JSON-LD / OpenGraph / adapters, PLN/EU parsing, URL cleanup \\
+		LLM adapters \& browser fallback & 25 & Prompt cleaning, CSS validation, Playwright JS rendering \\
+		REST API, status \& RSS parser & 20 & CRUD, duplicates, backoff, health probes, \texttt{pepper.pl} RSS \\
+		Image proxy \& SSRF protection & 11 & Disk cache, HTTP 304, size limits, private/localhost IP block \\
+		Notifications, settings \& auth & 21 & Discord embeds, drop-\% gate, DB settings, cookie auth \\
+		Price trends \& statistics & 7 & $\Delta$1d/7d/30d, min/max/avg, all-time-low, moving average \\
+		\midrule
+		\textbf{Total (14 test modules)} & \textbf{102} & \textbf{100/100 offline ($\sim$6 s); 102/102 with Chromium (11.8 s)} \\
+		\bottomrule
+	\end{tabular}
+
+	\vspace{0.25cm}
+	\raggedright
+	\small
+	\begin{itemize}
+		\item Standard run (\texttt{make test}) executes 100 unit/API tests fully offline (in-memory SQLite, mocked HTTP); \texttt{PRICETRACK\_BROWSER\_TESTS=1} adds 2 live Chromium JS-rendering tests.
+		\item Frontend type-checking and bundling (\texttt{tsc --noEmit \&\& vite build}) pass with zero errors.
+	\end{itemize}
+\end{frame}
+
 \section{Documentation}
 \begin{frame}{Project deliverables and team contributions}
+\small
 \begin{itemize}
-\item Summarize the prepared technical documentation.
-\item Describe installation or deployment instructions.
-\item Explain each team member's contribution.
-\item Identify possible future development and maintenance needs.
+\item \textbf{Documentation:} \texttt{README.md} (features, API, configuration, supported stores), \texttt{PLAN.md} and \texttt{docs/azure-deployment.md}.
+\item \textbf{Deployment:} \texttt{./scripts/azure-deploy.sh --location swedencentral} provisions the stack, builds the image and waits for \texttt{/api/health}; \texttt{docker compose up} runs it locally.
+\item \textbf{CI/CD:} GitHub Actions run \texttt{pytest}, the frontend build and a Docker build; pushes to \texttt{main} deploy to Azure.
+\item \textbf{Contributions:} \alert{describe each team member's part here} (backend, frontend, infrastructure, testing).
+\item \textbf{Future work:} persistent storage for custom adapters, more store adapters, replacing the copy-paste LLM step with an Azure OpenAI call.
 \end{itemize}
 \end{frame}
+
 \section{Conclusions}
 \begin{frame}{Project conclusions}
 \begin{itemize}
-\item Summarize the delivered solution and demonstrated functionality.
-\item Evaluate achievement of the stated project objectives.
-\item Highlight technical and organizational lessons learned.
-\item Recommend concrete next steps or improvements.
+\item PriceTrack delivers the planned MVP: add by URL, scheduled scraping, history and trends, deals feed and Discord alerts.
+\item Objectives met: all six user scenarios and 102/102 automated tests passed; deployment is a single scripted command.
+\item \textbf{Lessons learned:} JSON-LD covers most shops, so per-store adapters are rarely needed; bot protection is a separate problem from extraction and needs an honest fallback.
+\item \textbf{Limitations:} shops behind Cloudflare Turnstile, \texttt{/app/data} is ephemeral on Container Apps, and Azure resources were deployed to a student-credit budget.
 \end{itemize}
 \end{frame}
+
 \section{Conclusions and sources}
 \begin{frame}{Conclusions}
 \begin{enumerate}
-\item Summarize the most important findings or project results.
-\item Explain how the selected Azure services supported the work.
-\item Discuss practical limitations and lessons learned.
-\item Recommend feasible next steps.
+\item A small, readable codebase (about 7,000 lines of Python and TypeScript) is enough for a useful price tracker.
+\item Azure Container Apps, PostgreSQL Flexible Server and ACR made a reproducible, low-maintenance deployment possible with Bicep.
+\item Practical limits: always-on cost, region and capacity restrictions, and stores that block automated clients.
+\item Next steps: Azure OpenAI for adapter generation, persistent storage for adapters, and multi-user support.
 \end{enumerate}
 \end{frame}
+
 \begin{frame}{References and resources}
 \small
 \begin{thebibliography}{9}
+\bibitem{repo} xEska1337, \emph{PriceTrack}, \url{https://github.com/xEska1337/price-tracker}.
 \bibitem{azure} Microsoft Learn, \emph{Microsoft Azure documentation}, \url{https://learn.microsoft.com/en-us/azure/}.
 \bibitem{ai} Microsoft Learn, \emph{Azure AI services documentation}, \url{https://learn.microsoft.com/en-us/azure/ai-services/}.
-\bibitem{other} Add the sources actually used in the presentation and project.
+\bibitem{aca} Microsoft Learn, \emph{Azure Container Apps}, \url{https://learn.microsoft.com/en-us/azure/container-apps/}.
+\bibitem{fastapi} FastAPI documentation, \url{https://fastapi.tiangolo.com/}.
 \end{thebibliography}
 \end{frame}
 \begin{frame}{Questions and discussion}
