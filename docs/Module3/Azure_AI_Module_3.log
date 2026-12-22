@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.11.12)  21 DEC 2026 16:06
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.11.12)  22 DEC 2026 11:57
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1244,10 +1244,10 @@ Package rerunfilecheck Info: File `Azure_AI_Module_3.out' has not changed.
 (rerunfilecheck)             Checksum: FFFC015777100AA861AB5364294BBAA2;878.
  ) 
 Here is how much of TeX's memory you used:
- 27589 strings out of 467871
- 558002 string characters out of 5418375
- 951342 words of memory out of 5000000
- 55837 multiletter control sequences out of 15000+600000
+ 27581 strings out of 467871
+ 557764 string characters out of 5418375
+ 950342 words of memory out of 5000000
+ 55829 multiletter control sequences out of 15000+600000
  655212 words of font info for 105 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  128i,12n,123p,411b,1083s stack positions out of 10000i,1000n,20000p,200000b,200000s
@@ -1276,9 +1276,9 @@ MiKTeX/fonts/type1/public/amsfonts/cm/cmss8.pfb><C:/Users/krzys/AppData/Local/P
 rograms/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy10.pfb><C:/Users/krzys/AppDat
 a/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy8.pfb><C:/Users/krzy
 s/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy9.pfb>
-Output written on Azure_AI_Module_3.pdf (20 pages, 2613714 bytes).
+Output written on Azure_AI_Module_3.pdf (20 pages, 2614251 bytes).
 PDF statistics:
- 961 PDF objects out of 1000 (max. 8388607)
+ 962 PDF objects out of 1000 (max. 8388607)
  54 named destinations out of 1000 (max. 500000)
  256 words of extra memory for PDF output out of 10000 (max. 10000000)
 

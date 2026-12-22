@@ -60,7 +60,7 @@
 \item \textbf{Objective:} a lightweight, self-hosted tracker --- paste a product link, get the price history, trend and a drop alert.
 \item \textbf{Deliverables:} FastAPI backend + React SPA in a single container, \texttt{pytest} suite, Docker image, Bicep infrastructure, CI/CD and deployment guide.
 \item \textbf{Scope:} single user, Polish stores (\texttt{PLN}) plus the \texttt{pepper.pl} deals feed; no accounts, no cross-store comparison engine.
-\item \textbf{Team:} xEska1337 (repository owner) -- \alert{add the remaining team members and roles here}.
+\item \textbf{Team:} Filip Kłos, Szymon Kaczmarek, Krzysztof Szczepaniak, Jakub Rybczyński, Dorian Koehler
 \end{itemize}
 \end{frame}
 
@@ -288,7 +288,6 @@ Six UI scenarios on the running app: adding products, grid/list layouts, detail 
 \item \textbf{Documentation:} \texttt{README.md} (features, API, configuration, supported stores), \texttt{PLAN.md} and \texttt{docs/azure-deployment.md}.
 \item \textbf{Deployment:} \texttt{./scripts/azure-deploy.sh --location swedencentral} provisions the stack, builds the image and waits for \texttt{/api/health}; \texttt{docker compose up} runs it locally.
 \item \textbf{CI/CD:} GitHub Actions run \texttt{pytest}, the frontend build and a Docker build; pushes to \texttt{main} deploy to Azure.
-\item \textbf{Contributions:} \alert{describe each team member's part here} (backend, frontend, infrastructure, testing).
 \item \textbf{Future work:} persistent storage for custom adapters, more store adapters, replacing the copy-paste LLM step with an Azure OpenAI call.
 \end{itemize}
 \end{frame}
